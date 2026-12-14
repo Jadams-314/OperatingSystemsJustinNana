@@ -1,0 +1,13 @@
+Project D - Nana and Justin
+
+WHAT WE DID
+We added writeSector, deleteFile, and writeFile to the kernel as system
+calls. We added four shell commands: dir lists the files, del deletes
+a file, copy copies a file, and create makes a new text file.
+cat > README << 'EOF'
+Project D - Nana and Justin
+
+WHAT WE DID
+We added writeSector, deleteFile, and writeFile to the kernel as system
+calls. We added four shell commands: dir lists the files, del deletes
+a file, copy copies a file, and create makes a new text file.
