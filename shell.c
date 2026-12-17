@@ -1,4 +1,4 @@
-/* shell.c - Nana and Justin - Project D */
+/* shell.c - Nana and Justin - Project E */
 
 int getWord(char*, int, char*);
 
@@ -17,6 +17,7 @@ int main()
   int tens;
   int total;
   int sectors;
+  enableInterrupts();
 
   while (1)
   {
@@ -126,27 +127,6 @@ int main()
         }
       }
     }
-    else if (line[0] == 'c' && line[1] == 'o' && line[2] == 'p' && line[3] == 'y' && line[4] == ' ')
-    {
-      i = getWord(line, 5, name);
-      getWord(line, i, name2);
-      if (name[0] == '\0' || name2[0] == '\0')
-      {
-        syscall(0, "Usage: copy file1 file2\r\n", 0, 0);
-      }
-      else
-      {
-        syscall(3, name, buffer, &sectorsRead);
-        if (sectorsRead == 0)
-        {
-          syscall(0, "File not found\r\n", 0, 0);
-        }
-        else
-        {
-          syscall(8, buffer, name2, sectorsRead);
-        }
-      }
-    }
     else if (line[0] == 'c' && line[1] == 'r' && line[2] == 'e' && line[3] == 'a' && line[4] == 't' && line[5] == 'e' && line[6] == ' ')
     {
       getWord(line, 7, name);
@@ -185,6 +165,22 @@ int main()
           sectors = sectors + 1;
         }
         syscall(8, buffer, name, sectors);
+      }
+    }
+    else if (line[0] == 'k' && line[1] == 'i' && line[2] == 'l' && line[3] == 'l' && line[4] == ' ')
+    {
+      syscall(9, line[5] - '0', 0, 0);
+    }
+    else if (line[0] == 'r' && line[1] == 'u' && line[2] == 'n' && line[3] == ' ')
+    {
+      getWord(line, 4, name);
+      if (name[0] == '\0')
+      {
+        syscall(0, "Usage: run program\r\n", 0, 0);
+      }
+      else
+      {
+        syscall(10, name, 0, 0);
       }
     }
     else

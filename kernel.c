@@ -1,4 +1,4 @@
-/* kernel.c - Nana and Justin - Project D */
+/* kernel.c - Nana and Justin - Project E */
 
 void printString(char*);
 void readString(char*);
@@ -10,11 +10,37 @@ void writeFile(char*, char*, int);
 void executeProgram(char*);
 void terminate();
 void handleInterrupt21(int, int, int, int);
+void handleTimerInterrupt(int, int);
+void returnFromTimer(int, int);
+void makeTimerInterrupt();
+void killProcess(int);
+void wakeWaiters(int);
+void executeAndWait(char*);
+void initializeProgram(int);
+int setKernelDataSegment();
+void restoreDataSegment(int);
+
+int processActive[8];
+int processStackPointer[8];
+int currentProcess;
+int processWaitingOn[8];
+int lastStarted;
 
 int main()
 {
+  int i;
+
   makeInterrupt21();
+
+  for (i = 0; i < 8; i = i + 1)
+  {
+    processActive[i] = 0;
+    processStackPointer[i] = 0xff00;
+  }
+  currentProcess = -1;
+
   interrupt(0x21, 4, "shell", 0, 0);
+  makeTimerInterrupt();
 
   while (1) {}
   return 0;
@@ -256,40 +282,79 @@ void executeProgram(char* name)
   char buffer[13312];
   int sectorsRead;
   int i;
+  int entry;
+  int segment;
+  int dataseg;
 
   readFile(name, buffer, &sectorsRead);
 
   if (sectorsRead == 0)
   {
+    dataseg = setKernelDataSegment();
     printString("Program not found\r\n");
+    restoreDataSegment(dataseg);
     return;
   }
 
-  for (i = 0; i < sectorsRead * 512; i = i + 1)
+  dataseg = setKernelDataSegment();
+  entry = -1;
+  for (i = 0; i < 8; i = i + 1)
   {
-    putInMemory(0x2000, i, buffer[i]);
+    if (processActive[i] == 0)
+    {
+      entry = i;
+      break;
+    }
+  }
+  restoreDataSegment(dataseg);
+
+  if (entry == -1)
+  {
+    dataseg = setKernelDataSegment();
+    printString("No free process slots\r\n");
+    restoreDataSegment(dataseg);
+    return;
   }
 
-  launchProgram(0x2000);
+  segment = (entry + 2) * 0x1000;
+
+  for (i = 0; i < sectorsRead * 512; i = i + 1)
+  {
+    putInMemory(segment, i, buffer[i]);
+  }
+
+  initializeProgram(segment);
+
+  dataseg = setKernelDataSegment();
+  processActive[entry] = 1;
+  lastStarted = entry;
+  processStackPointer[entry] = 0xff00;
+  restoreDataSegment(dataseg);
 }
 
 void terminate()
 {
-  char shellname[6];
+  int dataseg;
 
-  shellname[0] = 's';
-  shellname[1] = 'h';
-  shellname[2] = 'e';
-  shellname[3] = 'l';
-  shellname[4] = 'l';
-  shellname[5] = '\0';
+  dataseg = setKernelDataSegment();
+  wakeWaiters(currentProcess);
+  processActive[currentProcess] = 0;
+  restoreDataSegment(dataseg);
 
-  executeProgram(shellname);
+  while (1) {}
 }
 
 void handleInterrupt21(int ax, int bx, int cx, int dx)
 {
-  if (ax == 0)
+  if (ax == 10)
+  {
+    executeAndWait(bx);
+  }
+  else if (ax == 9)
+  {
+    killProcess(bx);
+  }
+  else if (ax == 0)
   {
     printString((char*) bx);
   }
@@ -328,5 +393,99 @@ void handleInterrupt21(int ax, int bx, int cx, int dx)
   else
   {
     printString("Error: invalid interrupt 21 service number");
+  }
+}
+
+void handleTimerInterrupt(int segment, int sp)
+{
+  int dataseg;
+
+  dataseg = setKernelDataSegment();
+
+  if (currentProcess != -1)
+  {
+    processStackPointer[currentProcess] = sp;
+  }
+
+  while (1)
+  {
+    currentProcess = currentProcess + 1;
+    if (currentProcess == 8)
+    {
+      currentProcess = 0;
+    }
+    if (processActive[currentProcess] == 1)
+    {
+      break;
+    }
+  }
+
+  segment = (currentProcess + 2) * 0x1000;
+  sp = processStackPointer[currentProcess];
+
+  restoreDataSegment(dataseg);
+  returnFromTimer(segment, sp);
+}
+
+void killProcess(int process)
+{
+  int dataseg;
+
+  if (process < 1 || process > 7)
+  {
+    return;
+  }
+  dataseg = setKernelDataSegment();
+  wakeWaiters(process);
+  processActive[process] = 0;
+  restoreDataSegment(dataseg);
+}
+
+void wakeWaiters(int p)
+{
+  int i;
+
+  for (i = 0; i < 8; i = i + 1)
+  {
+    if (processActive[i] == 2 && processWaitingOn[i] == p)
+    {
+      processActive[i] = 1;
+    }
+  }
+}
+
+void executeAndWait(char* name)
+{
+  int dataseg;
+  int child;
+  int state;
+
+  dataseg = setKernelDataSegment();
+  lastStarted = -1;
+  restoreDataSegment(dataseg);
+
+  executeProgram(name);
+
+  dataseg = setKernelDataSegment();
+  child = lastStarted;
+  if (child == -1)
+  {
+    restoreDataSegment(dataseg);
+    return;
+  }
+  processWaitingOn[currentProcess] = child;
+  processActive[currentProcess] = 2;
+  if (processActive[child] == 0)
+  {
+    processActive[currentProcess] = 1;
+  }
+  restoreDataSegment(dataseg);
+
+  state = 2;
+  while (state == 2)
+  {
+    dataseg = setKernelDataSegment();
+    state = processActive[currentProcess];
+    restoreDataSegment(dataseg);
   }
 }

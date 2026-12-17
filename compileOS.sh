@@ -18,3 +18,11 @@ bcc -ansi -c -o tstpr2.o tstpr2.c
 ld86 -d -o tstpr2 tstpr2.o userlib.o
 ./loadFile tstpr2
 ./loadFile message.txt
+bcc -ansi -c -o number.o number.c
+ld86 -d -o number number.o userlib.o
+./loadFile number
+bcc -ansi -c -o letter.o letter.c
+ld86 -d -o letter letter.o userlib.o
+./loadFile letter
+cp shell shell2
+./loadFile shell2
