@@ -11,3 +11,10 @@ _syscall:
  int #0x21
  pop bp
  ret
+
+;void enableInterrupts()
+;call at the beginning of programs. allows timer preemption
+	.global _enableInterrupts
+_enableInterrupts:
+	sti
+	ret
